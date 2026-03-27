@@ -32,6 +32,23 @@ $EnsureValidFileName = {
     return $clean
 }
 
+$EnsureExtensionMatch = {
+    param([string]$originalPath, [string]$newName)
+    $origExt = [System.IO.Path]::GetExtension($originalPath)
+    $newExt = [System.IO.Path]::GetExtension($newName)
+    $baseName = [System.IO.Path]::GetFileNameWithoutExtension($newName)
+    if ($origExt.ToLower() -ne $newExt.ToLower()) {
+        return $baseName + $origExt
+    }
+    return $newName
+}
+
+$IsCorrectlyNamed = {
+    param([string]$fileName)
+    $baseName = [System.IO.Path]::GetFileNameWithoutExtension($fileName)
+    return $baseName -match '^\d{8}_[^_]+_.+$'
+}
+
 $ParseNewFileName = {
     param([string]$fileName)
     $result = @{ DatePart = $null; Bron = $null; Titel = $null }
@@ -483,6 +500,8 @@ Ziet alles er goed uit? Klik dan op 'Start hernoemen'.\par
         foreach($r in $items){
             $oudNaam = if($r.Oud){ $r.Oud.Trim() } else { "" }
             $nieuwNaam = & $EnsureValidFileName $r.Nieuw
+            # Extensiebescherming: forceer altijd de originele extensie
+            $nieuwNaam = & $EnsureExtensionMatch $oudNaam $nieuwNaam
             $resolvedPaths = &$resolveBatchPaths $script:GekozenMap $oudNaam $nieuwNaam
             $resolvedByItem += [PSCustomObject]@{ Item = $r; OudNaam = $oudNaam; NieuwNaam = $nieuwNaam; Resolved = $resolvedPaths }
         }
@@ -571,10 +590,8 @@ Ziet alles er goed uit? Klik dan op 'Start hernoemen'.\par
         foreach($row in $okRows){
             $oud = $row.Cells[0].Value; $nieuw = $row.Cells[1].Value
             $nieuw = & $EnsureValidFileName $nieuw
-            if(-not [System.IO.Path]::HasExtension($nieuw)){
-                $oudExt = [System.IO.Path]::GetExtension($oud)
-                if($oudExt){ $nieuw = "$nieuw$oudExt" }
-            }
+            # Extensiebescherming: forceer altijd de originele extensie
+            $nieuw = & $EnsureExtensionMatch $oud $nieuw
             $resolvedPaths = &$resolveBatchPaths $script:GekozenMap $oud $nieuw
             if ($resolvedPaths.Valid) { [void]$allSources.Add($resolvedPaths.OldPath) }
             $ops += [PSCustomObject]@{ Row=$row; Oud=$oud; Nieuw=$nieuw; Paths=$resolvedPaths; Temp=$null; Ready=$false }
@@ -625,6 +642,15 @@ Ziet alles er goed uit? Klik dan op 'Start hernoemen'.\par
         foreach($op in ($ops | Where-Object { $_.Ready -and $_.Temp })) {
             if($script:Annuleren){ Log-Kleur $rtbLog "Uitvoering geannuleerd." "Orange"; break }
             $row = $op.Row; $pOud = $op.Paths.OldPath; $pNieuw = $op.Paths.NewPath; $nieuw = $op.Nieuw
+            # Laatste extensie-veiligheidscheck voor Move-Item
+            $origExtCheck = [System.IO.Path]::GetExtension($pOud)
+            $newExtCheck = [System.IO.Path]::GetExtension($pNieuw)
+            if ($origExtCheck.ToLower() -ne $newExtCheck.ToLower()) {
+                try { if (&$pathExists $op.Temp) { &$movePath $op.Temp $pOud } } catch { }
+                $row.Cells[2].Value = "Fout"; Set-StatusStyle $row "Fout"
+                Log-Kleur $rtbLog "[FOUT] Extensie mismatch geblokkeerd: $($op.Oud) ($origExtCheck -> $newExtCheck)" "Red"
+                continue
+            }
             try {
                 &$movePath $op.Temp $pNieuw
                 $row.Cells[2].Value = "Voltooid"; Set-StatusStyle $row "OK"
@@ -714,16 +740,16 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
     $btnHelpMan.Add_Click({ $pnlInstrMan.Visible = -not $pnlInstrMan.Visible; $pnlInstrMan.BringToFront() })  
   
     # -- KIES MAP SECTIE --  
-    $grpSel = New-Object System.Windows.Forms.GroupBox; $grpSel.Text="1. Kies Map"  
-    $grpSel.Location=New-Object System.Drawing.Point(20,60); $grpSel.Size=New-Object System.Drawing.Size(620,130)   
-    $grpSel.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left  
-    $pnlCtrl.Controls.Add($grpSel)  
-  
-    $btnKies = Maak-Knop "Kies map..." 20 30 150 30 "#000632"; $grpSel.Controls.Add($btnKies)  
-      
-    $chkRecurse = New-Object System.Windows.Forms.CheckBox  
-    $chkRecurse.Text="Inclusief submappen"   
-    $chkRecurse.Location=New-Object System.Drawing.Point(20,70)  
+    $grpSel = New-Object System.Windows.Forms.GroupBox; $grpSel.Text="1. Kies Map"
+    $grpSel.Location=New-Object System.Drawing.Point(20,60); $grpSel.Size=New-Object System.Drawing.Size(620,155)
+    $grpSel.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left
+    $pnlCtrl.Controls.Add($grpSel)
+
+    $btnKies = Maak-Knop "Kies map..." 20 30 150 30 "#000632"; $grpSel.Controls.Add($btnKies)
+
+    $chkRecurse = New-Object System.Windows.Forms.CheckBox
+    $chkRecurse.Text="Inclusief submappen"
+    $chkRecurse.Location=New-Object System.Drawing.Point(20,70)
     $chkRecurse.Size=New-Object System.Drawing.Size(200,20)
     $grpSel.Controls.Add($chkRecurse)
 
@@ -733,13 +759,24 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
     $chkMeta.Size=New-Object System.Drawing.Size(200,20)
     $grpSel.Controls.Add($chkMeta)
 
-    $lblMap = New-Object System.Windows.Forms.Label; $lblMap.Text="Selecteer de map met te wijzigen documenten (of sleep map hierheen)"; $lblMap.Location=New-Object System.Drawing.Point(180,35); $lblMap.Size=New-Object System.Drawing.Size(420,40)  
-    $lblMap.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left  
-    $grpSel.Controls.Add($lblMap)  
-  
-    $lblCount = New-Object System.Windows.Forms.Label; $lblCount.Text=""; $lblCount.Location=New-Object System.Drawing.Point(20,95); $lblCount.Size=New-Object System.Drawing.Size(550,20)  
-    $lblCount.Name="lblCount"  
-    $lblCount.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left  
+    $chkSkipCorrect = New-Object System.Windows.Forms.CheckBox
+    $chkSkipCorrect.Text="Sla correct benoemde bestanden over"
+    $chkSkipCorrect.Location=New-Object System.Drawing.Point(20,95)
+    $chkSkipCorrect.Size=New-Object System.Drawing.Size(280,20)
+    $grpSel.Controls.Add($chkSkipCorrect)
+
+    $lblSkipCount = New-Object System.Windows.Forms.Label; $lblSkipCount.Text=""; $lblSkipCount.Location=New-Object System.Drawing.Point(305,95); $lblSkipCount.Size=New-Object System.Drawing.Size(300,20)
+    $lblSkipCount.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Italic)
+    $lblSkipCount.ForeColor = [System.Drawing.Color]::DimGray
+    $grpSel.Controls.Add($lblSkipCount)
+
+    $lblMap = New-Object System.Windows.Forms.Label; $lblMap.Text="Selecteer de map met te wijzigen documenten (of sleep map hierheen)"; $lblMap.Location=New-Object System.Drawing.Point(180,35); $lblMap.Size=New-Object System.Drawing.Size(420,40)
+    $lblMap.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left
+    $grpSel.Controls.Add($lblMap)
+
+    $lblCount = New-Object System.Windows.Forms.Label; $lblCount.Text=""; $lblCount.Location=New-Object System.Drawing.Point(20,120); $lblCount.Size=New-Object System.Drawing.Size(550,20)
+    $lblCount.Name="lblCount"
+    $lblCount.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left
     $grpSel.Controls.Add($lblCount)  
 
     $grpSel.AllowDrop = $true; $lblMap.AllowDrop = $true  
@@ -763,14 +800,14 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
     $grpSel.Add_DragEnter($dragEnterMan); $lblMap.Add_DragEnter($dragEnterMan)  
     $grpSel.Add_DragDrop($dragDropMan); $lblMap.Add_DragDrop($dragDropMan)  
   
-    $btnStartJob = Maak-Knop "Start hernoemen" 20 210 620 40 "#004941"  
+    $btnStartJob = Maak-Knop "Start hernoemen" 20 235 620 40 "#004941"  
     $btnStartJob.Visible=$false  
     $btnStartJob.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left  
     $pnlCtrl.Controls.Add($btnStartJob)  
   
     # -- EDITOR SECTIE --  
-    $grpEdit = New-Object System.Windows.Forms.GroupBox; $grpEdit.Text="2. Bestand Bewerken"  
-    $grpEdit.Location=New-Object System.Drawing.Point(20,260); $grpEdit.Size=New-Object System.Drawing.Size(620,570); $grpEdit.Visible=$false  
+    $grpEdit = New-Object System.Windows.Forms.GroupBox; $grpEdit.Text="2. Bestand Bewerken"
+    $grpEdit.Location=New-Object System.Drawing.Point(20,285); $grpEdit.Size=New-Object System.Drawing.Size(620,570); $grpEdit.Visible=$false  
     $grpEdit.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Bottom  
     $pnlCtrl.Controls.Add($grpEdit)  
   
@@ -995,7 +1032,7 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
         if ($safeBron) { $parts += $safeBron }  
         $safeTitel = $titelText.Trim() -replace '[\\/:*?"<>|]', ''  
         if ($safeTitel) { $parts += $safeTitel }  
-        $ext = if ($file) { $file.Extension } else { ".pdf" }  
+        $ext = if ($file) { $file.Extension } else { "" }  
         $name = if ($parts.Count -gt 0) { ($parts -join "_") + $ext } else { $null }  
         if ($name) { $name = & $EnsureValidFileName $name }  
         return [PSCustomObject]@{ Name = $name; Parts = $parts; Extension = $ext; DateString = $dateStr; SafeBron = $safeBron; SafeTitel = $safeTitel }  
@@ -1028,16 +1065,24 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
         return Get-ChildItem $path -File -Recurse:$chkRecurse.Checked  
     }  
   
-    $UpdateCount = {  
-        if ($script:ManMap -and (Test-Path $script:ManMap)) {  
-            $files = & $GetManualFiles $script:ManMap  
-            $lblCount.Text = "$($files.Count) bestanden gevonden."  
-            $btnStartJob.Visible = $true  
-            if ($files.Count -gt 0) { Style-EnabledButton $btnStartJob "#004941" } else { Style-DisabledButton $btnStartJob }  
-        } else {  
-            $lblCount.Text = ""  
-            $btnStartJob.Visible = $false  
-        }  
+    $UpdateCount = {
+        if ($script:ManMap -and (Test-Path $script:ManMap)) {
+            $files = & $GetManualFiles $script:ManMap
+            $totalCount = $files.Count
+            $lblCount.Text = "$totalCount bestanden gevonden."
+            if ($chkSkipCorrect.Checked -and $totalCount -gt 0) {
+                $correctCount = @($files | Where-Object { & $IsCorrectlyNamed $_.Name }).Count
+                $lblSkipCount.Text = "$correctCount/$totalCount bestanden overslaan"
+            } else {
+                $lblSkipCount.Text = ""
+            }
+            $btnStartJob.Visible = $true
+            if ($totalCount -gt 0) { Style-EnabledButton $btnStartJob "#004941" } else { Style-DisabledButton $btnStartJob }
+        } else {
+            $lblCount.Text = ""
+            $lblSkipCount.Text = ""
+            $btnStartJob.Visible = $false
+        }
     }  
   
     $txtD.Add_TextChanged($UpdatePreview); $txtB.Add_TextChanged($UpdatePreview); $txtT.Add_TextChanged($UpdatePreview)  
@@ -1054,15 +1099,26 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
             $script:ManMap=$fb.SelectedPath; & $ResetManualSession; $lblMap.Text=$script:ManMap; & $UpdateCount  
         }   
     })  
-    $chkRecurse.Add_CheckedChanged({ & $UpdateCount })  
+    $chkRecurse.Add_CheckedChanged({ & $UpdateCount })
+    $chkSkipCorrect.Add_CheckedChanged({ & $UpdateCount })  
   
-    $btnStartJob.Add_Click({  
-        $script:ManFiles = & $GetManualFiles $script:ManMap  
-        if ($script:ManFiles.Count -eq 0) { [Windows.Forms.MessageBox]::Show("Geen bestanden!") | Out-Null; return }  
-        $script:ManualChanges = @(for($i=0;$i -lt $script:ManFiles.Count;$i++){ $false })  
-        $script:OriginalPaths = $script:ManFiles | ForEach-Object { $_.FullName }  
-        $script:ManIdx = 0; $script:HasEdited = $false; $btnBack.Visible=$false  
-        $grpEdit.Location = New-Object System.Drawing.Point(20,220)  
+    $btnStartJob.Add_Click({
+        $allFiles = & $GetManualFiles $script:ManMap
+        if ($allFiles.Count -eq 0) { [Windows.Forms.MessageBox]::Show("Geen bestanden!") | Out-Null; return }
+        if ($chkSkipCorrect.Checked) {
+            $script:ManFiles = @($allFiles | Where-Object { -not (& $IsCorrectlyNamed $_.Name) })
+            $skippedCount = $allFiles.Count - $script:ManFiles.Count
+            if ($script:ManFiles.Count -eq 0) {
+                [Windows.Forms.MessageBox]::Show("Alle $($allFiles.Count) bestanden hebben al een correcte naam. Er zijn geen bestanden om te hernoemen.") | Out-Null
+                return
+            }
+        } else {
+            $script:ManFiles = $allFiles
+        }
+        $script:ManualChanges = @(for($i=0;$i -lt $script:ManFiles.Count;$i++){ $false })
+        $script:OriginalPaths = $script:ManFiles | ForEach-Object { $_.FullName }
+        $script:ManIdx = 0; $script:HasEdited = $false; $btnBack.Visible=$false
+        $grpEdit.Location = New-Object System.Drawing.Point(20,245)
         $grpEdit.Visible=$true; $btnStartJob.Visible=$false; Laad-Bestand  
     })  
   
@@ -1149,11 +1205,20 @@ Foutje gemaakt? Ga terug met de knop "Herstel vorige".\par
             )  
             if ($confirm -eq [System.Windows.Forms.DialogResult]::No) { return }  
         }  
-        $nameInfo = & $BuildManualName $f $raw $bronRaw $titelRaw  
-        if (-not $nameInfo.Name) { Ga-VolgendeBestand; return }  
-        $newName = $nameInfo.Name; $target = Join-Path $f.DirectoryName $newName  
-          
-            if ($f.FullName -ne $target) {   
+        $nameInfo = & $BuildManualName $f $raw $bronRaw $titelRaw
+        if (-not $nameInfo.Name) { Ga-VolgendeBestand; return }
+        # Extensiebescherming: forceer altijd de originele extensie
+        $newName = & $EnsureExtensionMatch $f.Name $nameInfo.Name
+        $target = Join-Path $f.DirectoryName $newName
+
+            if ($f.FullName -ne $target) {
+                # Laatste extensie-veiligheidscheck
+                $origExtMan = [System.IO.Path]::GetExtension($f.Name)
+                $newExtMan = [System.IO.Path]::GetExtension($newName)
+                if ($origExtMan.ToLower() -ne $newExtMan.ToLower()) {
+                    [System.Windows.Forms.MessageBox]::Show("Extensie mismatch geblokkeerd: '$origExtMan' zou worden gewijzigd naar '$newExtMan'. Dit is niet toegestaan.", "Extensiebescherming", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                    return
+                }   
                 if ($f.Extension -eq ".pdf") {  
                     $pdf.Navigate("about:blank"); while($pdf.ReadyState -ne "Complete") { [System.Windows.Forms.Application]::DoEvents() }  
                 } else {  
