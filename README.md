@@ -38,10 +38,11 @@ In de Batch Renamer hernoem je in één keer een grote set bestanden op basis va
 
 ### Werkwijze in het kort
 
-1. Kies een map met documenten (slepen van een map naar de tool wordt ondersteund). Optioneel kun je “Inclusief submappen” aanvinken.
+1. Kies een map met documenten (slepen van een map naar de tool wordt ondersteund). Optioneel kun je “Inclusief submappen” en “Metadata bijwerken” aanvinken.
 2. Laad je namenlijst:
     - Plak Klembord (kopieer de volledige lijsttekst en plak via de knop), of
-    - Kies bestand (ondersteunt `.csv`, `.txt`, en `.xlsx`).  
+    - Kies bestand (ondersteunt `.csv`, `.txt`, en `.xlsx`).
+    > **Tip:** klik op de `?`-knop voor instructies. Daar vind je ook een "Kopieer prompt"-knop waarmee je een kant-en-klare AI-prompt naar het klembord kopieert om de namenlijst te genereren (bijv. via LegalMind of een andere AI met tabelfunctie).  
 3. Klik **Controleer** om te laten valideren of elk bestand gevonden wordt en of de nieuwe naam geen conflict oplevert.
 4. Klik **Start hernoemen** om de hernoeming uit te voeren.  
 5. Na uitvoeren kun je (voor zover mogelijk) terugdraaien met **Herstel**.
@@ -58,7 +59,7 @@ Plaintext
 scan001.pdf;20251217_Volkskrant_Schade aan huizen door aardbevingen Groningen.pdf
 ```
 
-> **Belangrijk:** zet de extensie in de nieuwe bestandsnaam (bijv. `.pdf`), want de Batch Renamer neemt de nieuwe naam letterlijk over.
+> **Belangrijk:** zet de extensie in de nieuwe bestandsnaam (bijv. `.pdf`), want de Batch Renamer neemt de nieuwe naam letterlijk over. Als veiligheidsmaatregel corrigeert de tool automatisch de extensie als de nieuwe naam een andere extensie heeft dan het origineel.
 
 ### .xlsx-invoer
 
@@ -89,16 +90,25 @@ Nieuwe namen worden opgeschoond naar geldige Windows-bestandsnamen (o.a. ongeldi
 
 De Batch Renamer houdt een undo-lijst bij van uitgevoerde hernoemingen en biedt daarna een **Herstel**-knop die de (toen) uitgevoerde wijzigingen terug probeert te zetten. Dit is “best effort”: als bestanden intussen verplaatst/gewijzigd zijn, kan herstel deels mislukken.
 
+### Metadata bijwerken
+
+Zowel de Batch Renamer als de Interactive Renamer bieden een checkbox **”Metadata bijwerken”**. Wanneer ingeschakeld, past de tool na het hernoemen de volgende bestandseigenschappen aan op basis van de nieuwe bestandsnaam:
+
+- **Bestandssysteemdata:** de aanmaakdatum (CreationTime) en wijzigingsdatum (LastWriteTime) worden ingesteld op de datum uit de bestandsnaam.
+- **OOXML-documenteigenschappen** (`.docx`, `.xlsx`, `.pptx`, `.docm`, `.xlsm`, `.pptm`): daarnaast worden Created, Creator (= Bron), Subject (= Titel), Description (= Titel), Company (= Bron) en Manager (= Bron) bijgewerkt.
+
+Voor niet-OOXML-bestanden worden alleen de bestandssysteemdata aangepast.
+
 ## Tool 2: Interactive Renamer (visueel, één-voor-één)
 
 In de Interactive Renamer loop je bestanden één-voor-één door. Links vul je metadata in, rechts zie je een preview als dat kan.
 
 ### Werkwijze in het kort
 
-1. Kies een map (optioneel met “Inclusief submappen”).
+1. Kies een map (optioneel met “Inclusief submappen” en “Metadata bijwerken”). Je kunt ook “Sla correct benoemde bestanden over” aanvinken om bestanden die al het `YYYYMMDD_Bron_Titel`-patroon volgen automatisch over te slaan.
 2. De tool laadt het eerste bestand.
 3. Vul datum, bron en titel in. Als de bestandsnaam al delen bevat (bijv. underscores en een datum), probeert de tool velden vooraf te vullen.
-4. Bevestig met de knop (bijv. “Opslaan & Volgende”): het bestand wordt direct hernoemd en het volgende bestand verschijnt.
+4. Bevestig met de knop (bijv. “Opslaan & Volgende”): het bestand wordt direct hernoemd en het volgende bestand verschijnt. Met **Overslaan** ga je naar het volgende bestand zonder te hernoemen.
 5. Bij een fout kun je terug met **Herstel vorige** (of “Vorige” als er niets te herstellen is).   
 
 ### Uitvoerformaat in Interactive Renamer
@@ -124,3 +134,4 @@ De extensie blijft dus behouden.
 - Batch Renamer zet de bestemming standaard in de gekozen map. Als je in “Oude naam” submappaden gebruikt, kan dat ertoe leiden dat bestanden bij de hernoeming in de hoofdmap terechtkomen (de tool bewaart in Batch-modus niet automatisch de oorspronkelijke submapstructuur).
 - Voor `.xlsx`-import is Excel nodig.
 - Preview van PDF’s is afhankelijk van wat de WebBrowser-control op jouw systeem kan weergeven.
+- Metadata bijwerken (documenteigenschappen) werkt alleen voor OOXML-formaten. Voor andere bestandstypen worden alleen de bestandssysteemdata (aanmaak- en wijzigingsdatum) aangepast.
