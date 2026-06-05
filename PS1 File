@@ -602,7 +602,7 @@ Ziet alles er goed uit? Klik dan op 'Start hernoemen'.\par
             $row = $op.Row; $oud = $op.Oud; $nieuw = $op.Nieuw; $resolvedPaths = $op.Paths
             $row.Cells[1].Value = $nieuw
             if (-not $resolvedPaths.Valid) {
-                $row.Cells[2].Value = "Fout"; Set-StatusStyle $row "Fout"; Log-Kleur $rtbLog "[FOUT] Ongeldig pad voor $oud: $($resolvedPaths.Reason)" "Red"
+                $row.Cells[2].Value = "Fout"; Set-StatusStyle $row "Fout"; Log-Kleur $rtbLog "[FOUT] Ongeldig pad voor ${oud}: $($resolvedPaths.Reason)" "Red"
                 continue
             }
             $pOud = $resolvedPaths.OldPath; $pNieuw = $resolvedPaths.NewPath
