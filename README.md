@@ -1,3 +1,10 @@
+> [!CAUTION]
+> **Proof of concept**
+>
+> This code is created for personal use. It is still under development and will most certainly contain errors or incomplete functionality. Use it at your own risk. It is not yet suitable for production use.
+> 
+---
+
 # Rename Tool
 
 Rename Tool is een Windows GUI-tool (PowerShell + WinForms) om documenten in bulk te hernoemen op twee manieren: (1) automatisch op basis van een namenlijst (“Batch Renamer”) en (2) interactief, waarbij je bestanden één-voor-één visueel doorloopt met een preview (“Interactive Renamer”).
