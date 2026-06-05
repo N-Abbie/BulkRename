@@ -275,7 +275,7 @@ Met deze tool kun je in één keer een grote groep bestanden hernoemen op basis 
 Klik op de knop 'Kies map...' en selecteer de map waar je bestanden in staan. Vink eventueel 'Inclusief submappen' aan als je ook bestanden in onderliggende mappen wilt meenemen.\par
 \par
 \b Stap 2: Maak de namenlijst aan (bij voorkeur met AI)\b0\par
-Om de lijst met 'Oude naam' en 'Nieuwe naam' te genereren, kun je het beste een AI met tabel functie (zoals LegalMind) gebruiken.\par
+Om de lijst met 'Oude naam' en 'Nieuwe naam' te genereren, kun je het beste een AI met tabel functie gebruiken. Zie bijvoorbeeld Mike OSS.\par
 1. Upload je bestanden naar de tabel functie van de AI\par
 2. Gebruik de onderstaande prompt in de kolom om de juiste lijst te genereren:\par
 \par
@@ -1301,12 +1301,7 @@ $formMain.Add_Resize({
 })  
   
 $formMain.Add_FormClosed({ [System.Windows.Forms.Application]::Exit() })  
-  
-$lblBeer = New-Object System.Windows.Forms.Label; $lblBeer.Text="Beer advocaten";  
-$lblBeer.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Regular)  
-$lblBeer.ForeColor = [System.Drawing.ColorTranslator]::FromHtml("#000632")  
-$lblBeer.TextAlign="MiddleCenter"; $lblBeer.Size= New-Object System.Drawing.Size(600, 25); $lblBeer.Location= New-Object System.Drawing.Point(0, 95); $pnlMenu.Controls.Add($lblBeer)  
-  
+   
 $lblW = New-Object System.Windows.Forms.Label; $lblW.Text="RENAME TOOL";   
 $lblW.Font = New-Object System.Drawing.Font("Segoe UI", 32, [System.Drawing.FontStyle]::Bold)  
 $lblW.ForeColor = [System.Drawing.ColorTranslator]::FromHtml("#000632")  
@@ -1336,7 +1331,7 @@ $lblSub2.Location = New-Object System.Drawing.Point(100, 430)
 $pnlMenu.Controls.Add($lblSub2)  
   
 $lblVersion = New-Object System.Windows.Forms.Label  
-$lblVersion.Text = "Versie 1.0. Gemaakt door ChatGPT en Gemini met hulp van Nadim Abdalla"  
+$lblVersion.Text = "Versie 1.0"  
 $lblVersion.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Italic)  
 $lblVersion.ForeColor = [System.Drawing.Color]::FromArgb(120, 120, 120)  
 $lblVersion.TextAlign = "MiddleCenter"  
